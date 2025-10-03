@@ -1,0 +1,67 @@
+@startuml Score Update Flow
+
+actor Client
+participant "API Gateway" as Gateway
+participant "Auth Service" as Auth
+participant "Score Service" as Score
+participant "WebSocket Service" as WS
+database Redis as Cache
+database PostgreSQL as DB
+
+Client -> Gateway: POST /api/scores/update\n(with JWT)
+activate Gateway
+
+Gateway -> Auth: Validate JWT
+activate Auth
+
+Auth -> Auth: Decode JWT and verify signature
+
+Auth -> DB: Check user status
+activate DB
+note right: Verify:\n1. User exists\n2. Account is active\n3. Not banned/suspended
+DB --> Auth: User status
+
+Auth -> DB: Check token in blacklist
+note right: Verify token hasn't been\nrevoked or invalidated
+DB --> Auth: Token status
+deactivate DB
+
+Auth -> Auth: Verify token expiration time
+
+Auth -> Cache: Check rate limits
+activate Cache
+Cache --> Auth: Rate limit status
+deactivate Cache
+
+Auth --> Gateway: Token valid + User context
+deactivate Auth
+
+Gateway -> Score: Process score update
+activate Score
+
+Score -> Score: Validate score update
+note right: Check:\n1. Rate limits\n2. Score change is reasonable\n3. No suspicious patterns
+
+Score -> DB: Update user score
+activate DB
+DB --> Score: Update confirmed
+deactivate DB
+
+Score -> Cache: Update rankings
+activate Cache
+Cache --> Score: Rankings updated
+deactivate Cache
+
+Score -> WS: Broadcast score update
+activate WS
+WS -> Cache: Get updated rankings
+WS --> Client: Send update via WebSocket
+deactivate WS
+
+Score --> Gateway: Update successful
+deactivate Score
+
+Gateway --> Client: 200 OK with new score
+deactivate Gateway
+
+@enduml

@@ -1,0 +1,30 @@
+@startuml Real-time Scoreboard System
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Real-time Scoreboard System Architecture
+
+Person(client, "Client", "Web Browser")
+System_Boundary(system, "Scoreboard System") {
+  Container(api_gateway, "API Gateway", "Node.js", "Handles routing and rate limiting")
+  Container(auth_service, "Authentication Service", "Node.js", "Handles user authentication and authorization")
+  Container(score_service, "Score Management Service", "Node.js", "Processes and validates score updates")
+  Container(websocket_service, "Real-time Update Service", "Socket.io", "Manages WebSocket connections")
+  Container(cache, "Cache Layer", "Redis", "Stores current rankings")
+  ContainerDb(db, "Database", "PostgreSQL", "Stores user data and scores")
+}
+
+Rel(client, api_gateway, "Uses", "HTTPS")
+Rel(client, websocket_service, "Connects", "WebSocket")
+
+Rel(api_gateway, auth_service, "Validates", "HTTP")
+Rel(api_gateway, score_service, "Routes", "HTTP")
+
+Rel(score_service, cache, "Updates/Reads")
+Rel(score_service, db, "Persists")
+Rel(score_service, websocket_service, "Notifies")
+
+Rel(websocket_service, cache, "Reads")
+Rel(auth_service, db, "Reads")
+
+@enduml
